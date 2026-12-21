@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrcDrop — Automated Price Tracking & Drop Alerts</title>
+    <meta
+      name="description"
+      content="Track product prices across Amazon.co.za, Takealot, Superbalist, Woolworths, Makro, and more with instant email alerts via alerts@mail.prcdrop.me."
+    />
+    <meta property="og:title" content="PrcDrop — Automated Price Tracking & Drop Alerts" />
+    <meta
+      property="og:description"
+      content="Quiet, precision price monitoring with automated drop alerts sent straight to your inbox."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      try {
+        const saved = localStorage.getItem('prcdrop_theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = saved === 'dark' || (saved !== 'light' && prefersDark);
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-[#FAFAFA] text-[#0F172A] dark:bg-[#09090B] dark:text-[#F4F4F5] antialiased selection:bg-[#0F172A] selection:text-white dark:selection:bg-[#F4F4F5] dark:selection:text-[#09090B]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

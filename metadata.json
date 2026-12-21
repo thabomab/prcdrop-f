@@ -1,0 +1,6 @@
+{
+  "name": "PrcDrop",
+  "description": "Track product URLs across Amazon.co.za, Takealot, Superbalist, Woolworths, Makro, Incredible Connection, Bash, Truworths, Court Order, Shelflife, and Amazon.com with instant drop alerts via alerts@mail.prcdrop.me.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
