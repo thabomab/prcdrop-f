@@ -39,11 +39,7 @@ export const HomePage = forwardRef<HomePageHandle>(function HomePage(_props, ref
           Track any price. Get alerted the moment it drops.
         </h1>
         <p className="mt-3.5 text-sm sm:text-[15px] text-[#64748B] dark:text-[#A1A1AA] max-w-xl mx-auto leading-relaxed">
-          Paste a product URL from {SUPPORTED_RETAILERS.length} supported retailers. We check it on schedule and send one clean email from{' '}
-          <span className="font-mono text-[13px] text-[#0F172A] dark:text-[#F4F4F5]">
-            alerts@mail.prcdrop.me
-          </span>{' '}
-          when it drops.
+          Paste a product URL from any of the supported retailers. We will monitor the price for you and send an email notification when it drops.
         </p>
       </div>
 

@@ -123,7 +123,7 @@ export const UrlTrackerBar = forwardRef<UrlTrackerBarHandle, UrlTrackerBarProps>
         return;
       }
 
-      const targetEmail = email.trim().toLowerCase();
+      const targetEmail = (user?.email ?? email).trim().toLowerCase();
       if (!isValidEmail(targetEmail)) {
         setSubmitError('Enter a valid email address for drop alerts.');
         return;
@@ -167,6 +167,30 @@ export const UrlTrackerBar = forwardRef<UrlTrackerBarHandle, UrlTrackerBarProps>
       }
     };
 
+    const isSignedIn = Boolean(user?.email);
+
+    const submitButton = (
+      <button
+        type="submit"
+        disabled={submitting}
+        className={`${
+          isSignedIn ? 'h-12' : 'h-11'
+        } px-5 rounded-xl bg-[#0F172A] dark:bg-[#F4F4F5] text-white dark:text-[#09090B] text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60`}
+      >
+        {submitting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Starting…</span>
+          </>
+        ) : (
+          <>
+            <span>Track Price</span>
+            <ArrowRight className="w-4 h-4" strokeWidth={1.9} />
+          </>
+        )}
+      </button>
+    );
+
     return (
       <div className="w-full">
         <form
@@ -174,50 +198,54 @@ export const UrlTrackerBar = forwardRef<UrlTrackerBarHandle, UrlTrackerBarProps>
           noValidate
           className="rounded-2xl border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#111113] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.4)] space-y-3.5"
         >
-          {/* Product URL field */}
+          {/* Product URL field (paired directly with CTA when signed in) */}
           <div>
-            <label htmlFor="track-url-input" className="sr-only">
-              Product URL
-            </label>
-            <div className="relative flex items-center">
-              <input
-                ref={urlInputRef}
-                id="track-url-input"
-                type="url"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setSubmitError(null);
-                  setCreatedTrack(null);
-                }}
-                placeholder="https://www.takealot.com/... or amazon.co.za/dp/..."
-                className="w-full h-12 pl-4 pr-28 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#FAFAFA] dark:bg-[#09090B] text-sm font-mono text-[#0F172A] dark:text-[#F4F4F5] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#0F172A] dark:focus:border-[#52525B] focus:ring-2 focus:ring-[#0F172A]/10 dark:focus:ring-[#F4F4F5]/10 transition-colors"
-              />
+            <div className={isSignedIn ? 'flex flex-col sm:flex-row gap-2.5' : ''}>
+              <div className="relative flex items-center flex-1 min-w-0">
+                <label htmlFor="track-url-input" className="sr-only">
+                  Product URL
+                </label>
+                <input
+                  ref={urlInputRef}
+                  id="track-url-input"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={url}
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    setSubmitError(null);
+                    setCreatedTrack(null);
+                  }}
+                  placeholder="https://www.takealot.com/... or amazon.co.za/dp/..."
+                  className="w-full h-12 pl-4 pr-28 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#FAFAFA] dark:bg-[#09090B] text-sm font-mono text-[#0F172A] dark:text-[#F4F4F5] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#0F172A] dark:focus:border-[#52525B] focus:ring-2 focus:ring-[#0F172A]/10 dark:focus:ring-[#F4F4F5]/10 transition-colors"
+                />
 
-              <div className="absolute right-2 flex items-center gap-1">
-                {url && (
+                <div className="absolute right-2 flex items-center gap-1">
+                  {url && (
+                    <button
+                      type="button"
+                      onClick={handleClear}
+                      aria-label="Clear URL"
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#F4F4F5] hover:bg-[#E5E7EB]/60 dark:hover:bg-[#27272A] transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={2} />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleClear}
-                    aria-label="Clear URL"
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#F4F4F5] hover:bg-[#E5E7EB]/60 dark:hover:bg-[#27272A] transition-colors cursor-pointer"
+                    onClick={handlePaste}
+                    aria-label="Paste URL from clipboard"
+                    className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#111113] text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#F4F4F5] hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <X className="w-3.5 h-3.5" strokeWidth={2} />
+                    <ClipboardPaste className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    <span>Paste</span>
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handlePaste}
-                  aria-label="Paste URL from clipboard"
-                  className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] dark:border-[#27272A] bg-white dark:bg-[#111113] text-xs font-medium text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F172A] dark:hover:text-[#F4F4F5] hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <ClipboardPaste className="w-3.5 h-3.5" strokeWidth={1.8} />
-                  <span>Paste</span>
-                </button>
+                </div>
               </div>
+
+              {isSignedIn && submitButton}
             </div>
 
             {/* Live validation & retailer detection feedback */}
@@ -264,45 +292,31 @@ export const UrlTrackerBar = forwardRef<UrlTrackerBarHandle, UrlTrackerBarProps>
             )}
           </div>
 
-          {/* Email + Primary CTA row */}
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1 min-w-0">
-              <label htmlFor="track-email-input" className="sr-only">
-                Alert email address
-              </label>
-              <input
-                id="track-email-input"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => {
-                  emailDirtyRef.current = true;
-                  setEmail(e.target.value);
-                  setSubmitError(null);
-                }}
-                placeholder="Alert email (e.g. you@example.com)"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#FAFAFA] dark:bg-[#09090B] text-sm text-[#0F172A] dark:text-[#F4F4F5] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#0F172A] dark:focus:border-[#52525B] focus:ring-2 focus:ring-[#0F172A]/10 dark:focus:ring-[#F4F4F5]/10 transition-colors"
-              />
-            </div>
+          {/* Email + Primary CTA row (only when signed out) */}
+          {!isSignedIn && (
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <label htmlFor="track-email-input" className="sr-only">
+                  Alert email address
+                </label>
+                <input
+                  id="track-email-input"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => {
+                    emailDirtyRef.current = true;
+                    setEmail(e.target.value);
+                    setSubmitError(null);
+                  }}
+                  placeholder="Alert email (e.g. you@example.com)"
+                  className="w-full h-11 px-3.5 rounded-xl border border-[#E5E7EB] dark:border-[#27272A] bg-[#FAFAFA] dark:bg-[#09090B] text-sm text-[#0F172A] dark:text-[#F4F4F5] placeholder:text-[#94A3B8] dark:placeholder:text-[#52525B] focus:outline-none focus:border-[#0F172A] dark:focus:border-[#52525B] focus:ring-2 focus:ring-[#0F172A]/10 dark:focus:ring-[#F4F4F5]/10 transition-colors"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="h-11 px-5 rounded-xl bg-[#0F172A] dark:bg-[#F4F4F5] text-white dark:text-[#09090B] text-sm font-medium inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Starting…</span>
-                </>
-              ) : (
-                <>
-                  <span>Track Price</span>
-                  <ArrowRight className="w-4 h-4" strokeWidth={1.9} />
-                </>
-              )}
-            </button>
-          </div>
+              {submitButton}
+            </div>
+          )}
 
           {/* Collapsible Alert Options */}
           <div className="pt-0.5">
