@@ -1,5 +1,4 @@
-import type { PricePoint, SystemStatus, Track } from '../types';
-import { STORE_SELECTORS, SUPPORTED_RETAILERS } from '../lib/format';
+import type { PricePoint, Track } from '../types';
 
 export const DEMO_EMAIL = 'mabitselathabo07@gmail.com';
 
@@ -241,93 +240,6 @@ export const EMPTY_STATE_SAMPLES = [
     image_url: '/src/assets/images/thumb_monitor_1797879350220.jpg',
   },
 ];
-
-export function createMockSystemStatus(): SystemStatus {
-  const now = Date.now();
-  const minsAgo = (m: number) => new Date(now - m * 60 * 1000).toISOString();
-
-  return {
-    overall: 'degraded',
-    services: [
-      {
-        id: 'flask_api',
-        name: 'Flask API',
-        detail: 'REST endpoints responding on api.prcdrop.me',
-        status: 'healthy',
-        latency_ms: 42,
-        last_updated_at: minsAgo(1),
-      },
-      {
-        id: 'celery_workers',
-        name: 'Celery Workers',
-        detail: '4 concurrent workers processing check tasks',
-        status: 'healthy',
-        latency_ms: 118,
-        last_updated_at: minsAgo(1),
-      },
-      {
-        id: 'redis_queue',
-        name: 'Redis Queue',
-        detail: 'Broker and beat scheduler connected',
-        status: 'healthy',
-        latency_ms: 9,
-        last_updated_at: minsAgo(1),
-      },
-      {
-        id: 'hybrid_scraper',
-        name: 'Hybrid Scraper',
-        detail: `Requests primary · Selenium fallback · ${SUPPORTED_RETAILERS.length} domains configured`,
-        status: 'degraded',
-        latency_ms: 1840,
-        last_updated_at: minsAgo(4),
-      },
-      {
-        id: 'email_delivery',
-        name: 'Email Delivery (Resend)',
-        detail: 'Sending via alerts@mail.prcdrop.me · 99.8% delivered',
-        status: 'healthy',
-        latency_ms: 165,
-        last_updated_at: minsAgo(2),
-      },
-    ],
-    metrics: {
-      total_active_tracks: 1428,
-      check_success_rate: 96.4,
-      last_scrape_run_at: minsAgo(6),
-      queue_backlog: 14,
-    },
-    issues: [
-      {
-        id: 'iss_1',
-        domain: 'superbalist.com',
-        engine: 'Selenium',
-        status: 'degraded',
-        error_summary: `Selector ${STORE_SELECTORS['superbalist.com']} timed out on client-rendered wearables pages; auto-retrying after backoff.`,
-        affected_tracks: 12,
-        last_seen_at: minsAgo(18),
-      },
-      {
-        id: 'iss_2',
-        domain: 'amazon.co.za',
-        engine: 'Requests',
-        status: 'healthy',
-        error_summary: `Selector ${STORE_SELECTORS['amazon.co.za']} matched 98.4% of checks.`,
-        affected_tracks: 0,
-        last_seen_at: minsAgo(6),
-      },
-      {
-        id: 'iss_3',
-        domain: 'takealot.com',
-        engine: 'Selenium',
-        status: 'healthy',
-        error_summary: 'Buybox price selector responding cleanly within 2.1s median render.',
-        affected_tracks: 0,
-        last_seen_at: minsAgo(9),
-      },
-    ],
-    supported_domains: SUPPORTED_RETAILERS.map((r) => r.domain),
-  };
-}
 
 export function simulateScrapeTitleFromUrl(url: string): string {
   const amazonSlug = url.match(/amazon\.(?:co\.za|com)\/([^/]+)\/dp\//i);

@@ -1,17 +1,14 @@
 import {
-  createMockSystemStatus,
   createSeedTracks,
   DEMO_EMAIL,
   simulateScrapeTitleFromUrl,
 } from '../mocks/data';
-import { SUPPORTED_RETAILERS, validateAndCleanUrl } from '../lib/format';
+import { validateAndCleanUrl } from '../lib/format';
 import type {
   ApiErrorShape,
   CreateTrackResponse,
   PreviewState,
-  ReloadSelectorsResponse,
   StoreSupportRequest,
-  SystemStatus,
   Track,
   TrackAlertUpdatePayload,
   TrackPayload,
@@ -41,8 +38,6 @@ export const ENDPOINTS = {
   myTracks: (email: string) => `/my-tracks/${encodeURIComponent(email.trim().toLowerCase())}`,
   unsubscribe: (token: string) => `/unsubscribe/${encodeURIComponent(token)}`,
   apiUntrack: (token: string) => `/api/untrack/${encodeURIComponent(token)}`,
-  status: '/status',
-  reloadSelectors: '/reload-selectors',
 
   // Optional / future endpoints (isolated gracefully with fallbacks)
   supportRetailer: '/support/retailer',
@@ -65,7 +60,6 @@ const STORAGE_KEYS = {
   untrackedTokens: 'prcdrop_mock_untracked_tokens_v1',
   supportRequests: 'prcdrop_store_requests_v1',
   previewState: 'prcdrop_preview_state_v1',
-  adminToken: 'prcdrop_admin_token',
 };
 
 export class ApiClientError extends Error implements ApiErrorShape {
@@ -78,19 +72,6 @@ export class ApiClientError extends Error implements ApiErrorShape {
     this.code = code;
     this.status = status;
   }
-}
-
-/** Optional admin header helper without hardcoding credentials. */
-function getOptionalAdminHeaders(): Record<string, string> {
-  try {
-    const token = localStorage.getItem(STORAGE_KEYS.adminToken);
-    if (token && token.trim()) {
-      return { Authorization: `Bearer ${token.trim()}` };
-    }
-  } catch {
-    // Ignore storage access errors
-  }
-  return {};
 }
 
 export function getPreviewState(): PreviewState {
@@ -500,76 +481,6 @@ export async function untrackByToken(
     }
     throw err;
   }
-}
-
-/**
- * GET /status — System health diagnostics for /dashboard
- */
-export async function getSystemStatus(): Promise<SystemStatus> {
-  if (API_CONFIG.useMocks) {
-    const preview = getPreviewState();
-    if (preview === 'loading') {
-      await delay(60000);
-    }
-    await delay(240);
-    if (preview === 'error') {
-      throw new ApiClientError('Failed to retrieve health metrics from /status.', 'SERVER', 503);
-    }
-    const base = createMockSystemStatus();
-    const mockTracks = readMockTracks();
-    base.metrics.total_active_tracks = 1421 + mockTracks.length;
-    return base;
-  }
-
-  const res = await requestJson<Partial<SystemStatus>>(ENDPOINTS.status, {
-    method: 'GET',
-    headers: getOptionalAdminHeaders(),
-  });
-
-  const fallback = createMockSystemStatus();
-  return {
-    overall: res.overall ?? 'healthy',
-    services: Array.isArray(res.services) ? res.services : fallback.services,
-    metrics: {
-      total_active_tracks: res.metrics?.total_active_tracks ?? 0,
-      check_success_rate: res.metrics?.check_success_rate ?? 0,
-      last_scrape_run_at: res.metrics?.last_scrape_run_at ?? new Date().toISOString(),
-      queue_backlog: res.metrics?.queue_backlog ?? 0,
-    },
-    issues: Array.isArray(res.issues) ? res.issues : [],
-    supported_domains: Array.isArray(res.supported_domains)
-      ? res.supported_domains
-      : SUPPORTED_RETAILERS.map((r) => r.domain),
-  };
-}
-
-/**
- * POST /reload-selectors — Admin action to reload domain scraper selectors
- */
-export async function reloadSelectors(): Promise<ReloadSelectorsResponse> {
-  const allDomains = SUPPORTED_RETAILERS.map((r) => r.domain);
-  if (API_CONFIG.useMocks) {
-    await delay(550);
-    return {
-      status: 'ok',
-      updated_domains: allDomains,
-      message: `Selectors reloaded for ${allDomains.length} supported domains.`,
-      reloaded_at: new Date().toISOString(),
-    };
-  }
-
-  const res = await requestJson<Partial<ReloadSelectorsResponse>>(ENDPOINTS.reloadSelectors, {
-    method: 'POST',
-    headers: getOptionalAdminHeaders(),
-  });
-
-  const updated = Array.isArray(res.updated_domains) ? res.updated_domains : allDomains;
-  return {
-    status: 'ok',
-    updated_domains: updated,
-    message: res.message ?? `Selectors reloaded for ${updated.length} domains.`,
-    reloaded_at: res.reloaded_at ?? new Date().toISOString(),
-  };
 }
 
 // =============================================================================

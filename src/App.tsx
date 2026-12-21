@@ -9,7 +9,6 @@ import { PreviewStateSwitcher } from './components/PreviewStateSwitcher';
 import { HomePage, type HomePageHandle } from './pages/HomePage';
 import { TracksPage, type TracksPageHandle } from './pages/TracksPage';
 import { UnsubscribePage } from './pages/UnsubscribePage';
-import { StatusDashboardPage } from './pages/StatusDashboardPage';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 
 function AppShell() {
@@ -42,7 +41,6 @@ function AppShell() {
           <Route path="/tracks" element={<TracksPage ref={tracksRef} />} />
           <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
           <Route path="/untrack/:token" element={<UnsubscribePage />} />
-          <Route path="/dashboard" element={<StatusDashboardPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

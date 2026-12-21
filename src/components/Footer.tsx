@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 
 export function Footer() {
@@ -9,13 +8,6 @@ export function Footer() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-2 text-xs text-[#64748B] dark:text-[#A1A1AA]">
         <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
           <span className="font-mono text-[#0F172A] dark:text-[#F4F4F5]">prcdrop.me</span>
-          <span aria-hidden="true">·</span>
-          <Link
-            to="/dashboard"
-            className="hover:text-[#0F172A] dark:hover:text-[#F4F4F5] transition-colors whitespace-nowrap"
-          >
-            Status
-          </Link>
           <span aria-hidden="true">·</span>
           <button
             type="button"
