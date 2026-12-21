@@ -20,13 +20,15 @@ import type {
 /**
  * Environment-driven configuration.
  * - VITE_API_BASE_URL: e.g. "https://api.prcdrop.me" or "http://localhost:5000"
- * - VITE_USE_MOCKS: defaults to true for AI Studio preview; set to "false" for live Flask API
- * - VITE_GOOGLE_CLIENT_ID: placeholder for wiring Google Identity Services with Flask OAuth later
+ * - VITE_USE_MOCKS: defaults to true in development and false in production; set explicitly to override
+ * - VITE_GOOGLE_CLIENT_ID: public OAuth client ID used by Google Identity Services
  */
+const env = import.meta.env ?? {};
+
 export const API_CONFIG = {
-  baseUrl: (import.meta.env.VITE_API_BASE_URL || 'https://api.prcdrop.me').replace(/\/$/, ''),
-  useMocks: String(import.meta.env.VITE_USE_MOCKS ?? 'true').toLowerCase() !== 'false',
-  googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
+  baseUrl: (env.VITE_API_BASE_URL || 'https://api.prcdrop.me').replace(/\/$/, ''),
+  useMocks: String(env.VITE_USE_MOCKS ?? (env.DEV ? 'true' : 'false')).toLowerCase() !== 'false',
+  googleClientId: env.VITE_GOOGLE_CLIENT_ID || '',
 };
 
 /**
@@ -36,7 +38,6 @@ export const API_CONFIG = {
 export const ENDPOINTS = {
   track: '/track',
   myTracks: (email: string) => `/my-tracks/${encodeURIComponent(email.trim().toLowerCase())}`,
-  unsubscribe: (token: string) => `/unsubscribe/${encodeURIComponent(token)}`,
   apiUntrack: (token: string) => `/api/untrack/${encodeURIComponent(token)}`,
 
   // Optional / future endpoints (isolated gracefully with fallbacks)
@@ -44,9 +45,6 @@ export const ENDPOINTS = {
   updateTrackAlert: (id: string) => `/tracks/${encodeURIComponent(id)}/alert`,
   googleVerify: '/auth/google',
 } as const;
-
-/** Configurable HTTP method for `/api/untrack/:token` */
-export const UNTRACK_HTTP_METHOD: 'GET' | 'POST' | 'DELETE' = 'GET';
 
 /**
  * Safety guard against automated email link scanners.
@@ -192,12 +190,43 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+interface BackendTrack extends Omit<Partial<Track>, 'id' | 'status'> {
+  id?: string | number;
+  initial?: number | null;
+  current?: number | null;
+  date?: string | null;
+  token?: string | null;
+  status?: string;
+}
+
+function normalizeTrackStatus(status?: string): Track['status'] {
+  switch (status) {
+    case 'dropped':
+    case 'at_target':
+    case 'error':
+      return status;
+    case 'failed':
+      return 'error';
+    default:
+      return 'watching';
+  }
+}
+
 /** Normalize backend track records so missing optional fields never break the UI. */
-function normalizeTrack(raw: Partial<Track>, fallbackEmail = ''): Track {
+export function normalizeTrack(raw: BackendTrack, fallbackEmail = ''): Track {
   const url = raw.url ?? '';
   const cleaned = validateAndCleanUrl(url);
+  const normalizePrice = (price: number | null | undefined) =>
+    price !== null && price !== undefined && price > 0 ? price : null;
+  const currentPrice = normalizePrice(raw.current_price ?? raw.current);
+  const initialPrice = normalizePrice(
+    raw.initial_price ?? raw.initial ?? raw.original_price ?? currentPrice
+  );
+  const originalPrice = normalizePrice(
+    raw.original_price ?? raw.initial_price ?? raw.initial ?? currentPrice
+  );
   return {
-    id: raw.id ?? `trk_${Math.random().toString(36).slice(2, 10)}`,
+    id: String(raw.id ?? raw.token ?? `trk_${Math.random().toString(36).slice(2, 10)}`),
     url,
     cleaned_url: raw.cleaned_url ?? cleaned.cleanedUrl ?? url,
     title: raw.title ?? simulateScrapeTitleFromUrl(url),
@@ -206,16 +235,16 @@ function normalizeTrack(raw: Partial<Track>, fallbackEmail = ''): Track {
     retailer_name: raw.retailer_name ?? cleaned.retailer?.name ?? cleaned.domain ?? 'Store',
     email: raw.email ?? fallbackEmail,
     image_url: raw.image_url || undefined,
-    current_price: raw.current_price ?? null,
-    initial_price: raw.initial_price ?? raw.original_price ?? raw.current_price ?? null,
-    original_price: raw.original_price ?? raw.initial_price ?? raw.current_price ?? null,
+    current_price: currentPrice,
+    initial_price: initialPrice,
+    original_price: originalPrice,
     target_price: raw.target_price ?? null,
     notify_rule: raw.notify_rule ?? (raw.target_price ? 'at_target' : 'any_drop'),
     currency: raw.currency ?? 'ZAR',
-    status: raw.status ?? 'watching',
+    status: normalizeTrackStatus(raw.status),
     last_checked_at: raw.last_checked_at ?? null,
-    created_at: raw.created_at ?? new Date().toISOString(),
-    unsubscribe_token: raw.unsubscribe_token,
+    created_at: raw.created_at ?? raw.date ?? new Date().toISOString(),
+    unsubscribe_token: raw.unsubscribe_token ?? raw.token ?? undefined,
     price_history: Array.isArray(raw.price_history) ? raw.price_history : undefined,
     error_message: raw.error_message ?? null,
   };
@@ -287,15 +316,48 @@ export async function createTrack(payload: TrackPayload): Promise<CreateTrackRes
     };
   }
 
-  const res = await requestJson<Partial<CreateTrackResponse> & Partial<Track>>(ENDPOINTS.track, {
+  const res = await requestJson<{
+    track?: BackendTrack;
+    status?: string;
+    message?: string;
+  }>(ENDPOINTS.track, {
     method: 'POST',
     body: JSON.stringify(body),
   });
 
-  const normalized = normalizeTrack(res.track ?? res, payload.email);
+  if (res.message && /not supported yet/i.test(res.message)) {
+    throw new ApiClientError(res.message, 'VALIDATION', 422);
+  }
+
+  const normalized = normalizeTrack(
+    res.track ?? {
+      url: cleaned.cleanedUrl,
+      email: payload.email.trim().toLowerCase(),
+      title: simulateScrapeTitleFromUrl(cleaned.cleanedUrl),
+      domain: cleaned.domain ?? 'amazon.co.za',
+      retailer_name: cleaned.retailer?.name ?? cleaned.domain ?? 'Store',
+      current_price: null,
+      initial_price: null,
+      target_price: payload.target_price ?? null,
+      notify_rule: payload.notify_rule ?? 'any_drop',
+      status: 'watching',
+    },
+    payload.email
+  );
+  const unsupportedOptions = [
+    payload.target_price !== undefined ? 'target-price alerts' : '',
+    payload.nickname?.trim() ? 'custom labels' : '',
+  ].filter(Boolean);
   return {
     track: normalized,
-    message: res.message ?? `Tracking started. Alerts will be sent to ${normalized.email}.`,
+    message: [
+      res.message ?? `Tracking started. Alerts will be sent to ${normalized.email}.`,
+      unsupportedOptions.length
+        ? `The live backend does not yet save ${unsupportedOptions.join(' or ')}.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -330,11 +392,16 @@ export async function getMyTracks(email: string): Promise<Track[]> {
     return [];
   }
 
-  const res = await requestJson<Track[] | { tracks: Track[] }>(ENDPOINTS.myTracks(normalizedEmail), {
-    method: 'GET',
-  });
+  const res = await requestJson<BackendTrack[] | { tracks: BackendTrack[] }>(
+    ENDPOINTS.myTracks(normalizedEmail),
+    {
+      method: 'GET',
+    }
+  );
   const list = Array.isArray(res) ? res : Array.isArray(res?.tracks) ? res.tracks : [];
-  return list.map((item) => normalizeTrack(item, normalizedEmail));
+  return list
+    .filter((item) => item.status !== 'unsubscribed')
+    .map((item) => normalizeTrack(item, normalizedEmail));
 }
 
 /** Mock-only helper to restore deleted track on Undo toast */
@@ -417,12 +484,9 @@ export async function lookupUnsubscribeToken(token: string): Promise<Unsubscribe
 
 /**
  * Unsubscribes/untracks an item by token.
- * Calls GET /unsubscribe/:token or /api/untrack/:token (using UNTRACK_HTTP_METHOD).
+ * Calls POST /api/untrack/:token after explicit user confirmation.
  */
-export async function untrackByToken(
-  token: string,
-  routeType: 'unsubscribe' | 'untrack' = 'unsubscribe'
-): Promise<UnsubscribeResponse> {
+export async function untrackByToken(token: string): Promise<UnsubscribeResponse> {
   if (!token || token.trim().length < 4) {
     return { status: 'invalid', message: 'Invalid or missing unsubscribe token.' };
   }
@@ -457,13 +521,13 @@ export async function untrackByToken(
     };
   }
 
-  const endpoint = routeType === 'untrack' ? ENDPOINTS.apiUntrack(token) : ENDPOINTS.unsubscribe(token);
-  const method = routeType === 'untrack' ? UNTRACK_HTTP_METHOD : 'GET';
-
   try {
-    const res = await requestJson<{ message?: string; status?: string; track?: Partial<Track> }>(endpoint, {
-      method,
-    });
+    const res = await requestJson<{ message?: string; status?: string; track?: Partial<Track> }>(
+      ENDPOINTS.apiUntrack(token),
+      {
+        method: 'POST',
+      }
+    );
     if (res?.status === 'already_untracked') {
       return {
         status: 'already_untracked',
@@ -576,21 +640,16 @@ export async function submitStoreSupportRequest(
     return { ok: true, request: entry };
   }
 
-  try {
-    await requestJson(ENDPOINTS.supportRetailer, {
-      method: 'POST',
-      body: JSON.stringify(entry),
-    });
-    return { ok: true, request: entry };
-  } catch {
-    // Gracefully persist locally if backend route isn't implemented yet
-    return { ok: true, request: entry };
-  }
+  await requestJson(ENDPOINTS.supportRetailer, {
+    method: 'POST',
+    body: JSON.stringify(entry),
+  });
+  return { ok: true, request: entry };
 }
 
 /**
  * Future endpoint: POST /auth/google
- * Placeholder Google Identity Services sign-in flow when VITE_GOOGLE_CLIENT_ID is wired.
+ * Mock-only sign-in profile for previews without a Google OAuth client ID.
  */
 export async function signInWithGoogleMock(): Promise<UserProfile> {
   await delay(300);

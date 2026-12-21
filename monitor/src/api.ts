@@ -6,7 +6,9 @@ export const DEFAULT_API_BASE_URL = (
 ).replace(/\/$/, '');
 
 export const DEFAULT_MODE: MonitorMode =
-  String(import.meta.env.VITE_USE_MOCKS ?? 'true').toLowerCase() === 'false' ? 'live' : 'demo';
+  String(import.meta.env.VITE_USE_MOCKS ?? (import.meta.env.DEV ? 'true' : 'false')).toLowerCase() === 'false'
+    ? 'live'
+    : 'demo';
 
 export const ENDPOINTS = {
   status: '/status',

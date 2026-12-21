@@ -14,6 +14,7 @@ import {
   setPreviewState as persistPreviewState,
   signInWithGoogleMock,
 } from '../services/api';
+import { fetchGoogleUserProfile } from '../services/googleAuth';
 import { useTheme } from '../hooks/useTheme';
 import { useToast, type ToastItem, type ToastTone } from '../hooks/useToast';
 import type {
@@ -173,23 +174,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    if (!API_CONFIG.useMocks && !API_CONFIG.googleClientId) {
-      notify('Configure VITE_GOOGLE_CLIENT_ID to enable Google Sign-In.', { tone: 'warning' });
+    if (!API_CONFIG.googleClientId) {
+      if (!API_CONFIG.useMocks) {
+        notify('Configure VITE_GOOGLE_CLIENT_ID to enable Google Sign-In.', { tone: 'warning' });
+        return;
+      }
+
+      setSigningIn(true);
+      try {
+        const profile = await signInWithGoogleMock();
+        setUser(profile);
+        setLookupEmail(profile.email);
+        try {
+          localStorage.setItem(STORAGE.user, JSON.stringify(profile));
+        } catch {
+          // Ignore storage errors
+        }
+        notify(`Signed in as ${profile.email}`, { tone: 'success' });
+      } catch {
+        notify('Google sign-in preview failed. Please try again.', { tone: 'error' });
+      } finally {
+        setSigningIn(false);
+      }
       return;
     }
+
+    const oauth2 = window.google?.accounts?.oauth2;
+    if (!oauth2) {
+      notify('Google Sign-In is still loading. Please try again in a moment.', { tone: 'warning' });
+      return;
+    }
+
     setSigningIn(true);
     try {
-      const profile = await signInWithGoogleMock();
+      const accessTokenPromise = new Promise<string>((resolve, reject) => {
+        const tokenClient = oauth2.initTokenClient({
+          client_id: API_CONFIG.googleClientId,
+          scope: 'openid email profile',
+          callback: (response) => {
+            if (response.error || !response.access_token) {
+              reject(
+                new Error(response.error_description ?? response.error ?? 'No access token returned.')
+              );
+              return;
+            }
+            resolve(response.access_token);
+          },
+          error_callback: (error) => {
+            reject(new Error(error.message ?? 'The Google sign-in window could not be opened.'));
+          },
+        });
+        tokenClient.requestAccessToken({ prompt: 'select_account' });
+      });
+
+      const profile = await fetchGoogleUserProfile(await accessTokenPromise);
       setUser(profile);
       setLookupEmail(profile.email);
       try {
         localStorage.setItem(STORAGE.user, JSON.stringify(profile));
       } catch {
-        // Ignore
+        // Ignore storage errors
       }
       notify(`Signed in as ${profile.email}`, { tone: 'success' });
-    } catch {
-      notify('Google sign-in failed. Please try again.', { tone: 'error' });
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : 'Google sign-in failed. Please try again.',
+        { tone: 'error' }
+      );
     } finally {
       setSigningIn(false);
     }

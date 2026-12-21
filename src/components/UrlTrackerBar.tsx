@@ -155,7 +155,7 @@ export const UrlTrackerBar = forwardRef<UrlTrackerBarHandle, UrlTrackerBarProps>
         setNickname('');
         setOptionsOpen(false);
         onTrackCreated?.(res.track);
-        notify('Product added to your watchlist.', { tone: 'success' });
+        notify(res.message, { tone: 'success' });
       } catch (err) {
         setSubmitError(
           err instanceof ApiClientError

@@ -75,7 +75,7 @@ export function useTracks(email: string | null) {
       }
 
       try {
-        await untrackByToken(track.unsubscribe_token, 'untrack');
+        await untrackByToken(track.unsubscribe_token);
         return { ok: true, undo };
       } catch (err) {
         setTracks(previous);

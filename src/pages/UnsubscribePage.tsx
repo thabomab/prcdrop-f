@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Info, Loader2, RotateCcw } from 'lucide-react';
 import {
   AUTO_UNSUBSCRIBE_ON_LOAD,
@@ -15,12 +15,7 @@ type PageState = 'loading' | 'confirm' | 'submitting' | 'success' | 'already_unt
 
 export function UnsubscribePage() {
   const { token = '' } = useParams<{ token: string }>();
-  const location = useLocation();
   const { activeEmail, notify } = useApp();
-
-  const routeType: 'unsubscribe' | 'untrack' = location.pathname.startsWith('/untrack')
-    ? 'untrack'
-    : 'unsubscribe';
 
   const [state, setState] = useState<PageState>('loading');
   const [info, setInfo] = useState<UnsubscribeLookupResponse | null>(null);
@@ -34,7 +29,7 @@ export function UnsubscribePage() {
   const executeUnsubscribe = useCallback(async () => {
     setState('submitting');
     try {
-      const res = await untrackByToken(token, routeType);
+      const res = await untrackByToken(token);
       setMessage(res.message);
       if (res.status === 'success') {
         setState('success');
@@ -51,7 +46,7 @@ export function UnsubscribePage() {
       );
       setState('error');
     }
-  }, [token, routeType]);
+  }, [token]);
 
   useEffect(() => {
     let cancelled = false;
